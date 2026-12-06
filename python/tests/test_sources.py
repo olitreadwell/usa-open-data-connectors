@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,55 +11,37 @@ import pytest
 from usadata import US_DATA_SOURCES, get_us_data_source
 from usadata.errors import UsSourceParseError
 
-EXPECTED_IDS = [
-    "bls-unemployment-rate",
-    "usgs-hawaii-earthquakes",
-    "cdc-county-obesity",
-    "ncei-annual-temperature",
-    "noaa-sea-level",
-    "treasury-avg-interest-rate",
-    "fema-disaster-declarations",
-    "openfda-food-recalls",
-    "usgs-peak-streamflow",
-    "cpsc-product-recalls",
-    "cfpb-consumer-complaints",
-    "treasury-debt-to-penny",
-    "sec-edgar-filings",
-    "fdic-bank-directory",
-    "clinicaltrials-studies",
-    "nws-point-forecast",
-    "usaspending-agencies",
-    "epa-envirofacts-facilities",
-    "ncbi-pubmed-search",
-    "nih-reporter-projects",
-    "cdc-socrata-catalogue",
-    "healthdata-socrata-catalogue",
-    "nyc-open-data-catalogue",
-    "bts-transportation-stats",
-    "estimatetax-income-tax",
-    "callook-callsigns",
-    "college-scorecard-institutions",
-    "publicdatahub-hospital-quality",
-    "nextbus-transit-vehicles",
-    "federal-register-documents",
-    "nhtsa-vehicle-models",
-    "fcc-socrata-catalogue",
-    "ny-state-open-data-catalogue",
-    "chicago-open-data-catalogue",
-    "seattle-open-data-catalogue",
-    "texas-open-data-catalogue",
-    "colorado-open-data-catalogue",
-    "washington-state-open-data-catalogue",
-    "michigan-open-data-catalogue",
-    "oregon-open-data-catalogue",
-    "pennsylvania-open-data-catalogue",
-    "illinois-open-data-catalogue",
-    "new-jersey-open-data-catalogue",
-    "vermont-open-data-catalogue",
-    "los-angeles-open-data-catalogue",
-    "san-francisco-open-data-catalogue",
-    "california-open-data-catalogue",
-]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TYPESCRIPT_SOURCES = REPO_ROOT / "packages" / "usa-sources" / "src"
+TYPESCRIPT_REGISTRY = TYPESCRIPT_SOURCES / "registry.ts"
+
+
+def typescript_registry_ids() -> list[str]:
+    """Reads the adapter ids from the TypeScript registry, in registry order."""
+    text = TYPESCRIPT_REGISTRY.read_text(encoding="utf-8")
+    imports = dict(re.findall(r"import \{ (\w+) \} from '\./([\w]+)\.js';", text))
+    body = re.search(r"export const US_DATA_SOURCES[^=]*=\s*\[(.*?)\n\];", text, re.DOTALL)
+    assert body is not None
+    ids: list[str] = []
+    for adapter_name in re.findall(r"^\s*(\w+Adapter),", body.group(1), re.MULTILINE):
+        module = imports[adapter_name]
+        source = (TYPESCRIPT_SOURCES / f"{module}.ts").read_text(encoding="utf-8")
+        declaration = re.search(rf"export const {adapter_name}\b", source)
+        assert declaration is not None
+        tail = source[declaration.start() :]
+        field = re.search(r"\bid:\s*([A-Z][A-Z0-9_]+|'[^']+')", tail) or re.search(
+            r"\bsourceId:\s*([A-Z][A-Z0-9_]+|'[^']+')", tail
+        )
+        assert field is not None
+        expression = field.group(1)
+        if expression.startswith("'"):
+            ids.append(expression.strip("'"))
+            continue
+        constant = re.search(rf"export const {expression}\s*=\s*'([^']+)'", source)
+        assert constant is not None
+        ids.append(constant.group(1))
+    return ids
+
 
 EXPECTED_FIXTURE_VALUES = {
     "bls-unemployment-rate": ("points", 247),
@@ -111,7 +95,7 @@ EXPECTED_FIXTURE_VALUES = {
 
 
 def test_registry_matches_typescript_adapter_ids() -> None:
-    assert [source.id for source in US_DATA_SOURCES] == EXPECTED_IDS
+    assert [source.id for source in US_DATA_SOURCES] == typescript_registry_ids()
 
 
 def test_registry_lookup_and_metadata() -> None:

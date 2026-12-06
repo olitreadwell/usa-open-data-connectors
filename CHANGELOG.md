@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ports: make the Python and Ruby registry tests read the TypeScript registry,
+  so the 47-id parity check fails when an adapter is added to only one language.
 - Ports: close the remaining Python and Ruby adapter gap. Both registries now
   match the 47 TypeScript ids, including the catalogue, Federal Register,
   NHTSA, and NIH RePORTER adapters.

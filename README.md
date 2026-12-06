@@ -186,9 +186,11 @@ endpoints. They need no key.
 ## Other languages
 
 The Python and Ruby ports cover every adapter id in the TypeScript registry.
-Each ported adapter has a live fetcher, a parser, a committed fixture, and an
-offline test. Both ports use the shared fixtures in
-`packages/usa-sources/src/fixtures`, so a snapshot is stored once.
+An offline parity test in each port reads
+`packages/usa-sources/src/registry.ts`, so a new adapter fails the port tests
+until the port catches up. Each ported adapter has a live fetcher, a parser, a
+committed fixture, and an offline test. Each port keeps its own copy of a
+fixture under its `fixtures` directory.
 
 Python lives in `python/src/usadata` and Ruby lives in `ruby/lib/usadata`.
 Both are keyless and expose `US_DATA_SOURCES`, `get_us_data_source`, and
