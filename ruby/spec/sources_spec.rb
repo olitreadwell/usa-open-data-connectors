@@ -3,55 +3,40 @@
 require_relative 'spec_helper'
 
 class SourcesSpec < Minitest::Test
-  EXPECTED_IDS = %w[
-    bls-unemployment-rate
-    usgs-hawaii-earthquakes
-    cdc-county-obesity
-    ncei-annual-temperature
-    noaa-sea-level
-    treasury-avg-interest-rate
-    fema-disaster-declarations
-    openfda-food-recalls
-    usgs-peak-streamflow
-    cpsc-product-recalls
-    cfpb-consumer-complaints
-    treasury-debt-to-penny
-    sec-edgar-filings
-    fdic-bank-directory
-    clinicaltrials-studies
-    nws-point-forecast
-    usaspending-agencies
-    epa-envirofacts-facilities
-    ncbi-pubmed-search
-    nih-reporter-projects
-    cdc-socrata-catalogue
-    healthdata-socrata-catalogue
-    nyc-open-data-catalogue
-    bts-transportation-stats
-    estimatetax-income-tax
-    callook-callsigns
-    college-scorecard-institutions
-    publicdatahub-hospital-quality
-    nextbus-transit-vehicles
-    federal-register-documents
-    nhtsa-vehicle-models
-    fcc-socrata-catalogue
-    ny-state-open-data-catalogue
-    chicago-open-data-catalogue
-    seattle-open-data-catalogue
-    texas-open-data-catalogue
-    colorado-open-data-catalogue
-    washington-state-open-data-catalogue
-    michigan-open-data-catalogue
-    oregon-open-data-catalogue
-    pennsylvania-open-data-catalogue
-    illinois-open-data-catalogue
-    new-jersey-open-data-catalogue
-    vermont-open-data-catalogue
-    los-angeles-open-data-catalogue
-    san-francisco-open-data-catalogue
-    california-open-data-catalogue
-  ].freeze
+  REPO_ROOT = File.expand_path('../..', __dir__)
+  TYPESCRIPT_SOURCES = File.join(REPO_ROOT, 'packages', 'usa-sources', 'src')
+  TYPESCRIPT_REGISTRY = File.join(TYPESCRIPT_SOURCES, 'registry.ts')
+
+  def typescript_registry_ids
+    text = File.read(TYPESCRIPT_REGISTRY, encoding: 'UTF-8')
+    imports = text.scan(/import \{ (\w+) \} from '\.\/(\w+)\.js';/).to_h
+    body = text.match(/export const US_DATA_SOURCES[^=]*=\s*\[(.*?)\n\];/m)
+    raise 'TypeScript registry array not found' if body.nil?
+
+    body[1].scan(/^\s*(\w+Adapter),/).flatten.map do |adapter_name|
+      typescript_adapter_id(adapter_name, imports.fetch(adapter_name))
+    end
+  end
+
+  def typescript_adapter_id(adapter_name, module_name)
+    source = File.read(File.join(TYPESCRIPT_SOURCES, "#{module_name}.ts"), encoding: 'UTF-8')
+    declaration = source.index("export const #{adapter_name}")
+    raise "Adapter declaration not found: #{adapter_name}" if declaration.nil?
+
+    expression = adapter_id_expression(source[declaration..])[1]
+    return expression[1..-2] if expression.start_with?("'")
+
+    constant = source.match(/export const #{expression}\s*=\s*'([^']+)'/)
+    raise "Adapter id constant not found: #{expression}" if constant.nil?
+
+    constant[1]
+  end
+
+  def adapter_id_expression(tail)
+    tail.match(/\bid:\s*([A-Z][A-Z0-9_]+|'[^']+')/) ||
+      tail.match(/\bsourceId:\s*([A-Z][A-Z0-9_]+|'[^']+')/) ||
+      raise('Adapter id not found')
+  end
 
   EXPECTED_FIXTURE_VALUES = {
     'bls-unemployment-rate' => ['points', 247],
@@ -104,7 +89,7 @@ class SourcesSpec < Minitest::Test
   }.freeze
 
   def test_registry_matches_typescript_adapter_ids
-    assert_equal EXPECTED_IDS, Usadata::US_DATA_SOURCES.map(&:id)
+    assert_equal typescript_registry_ids, Usadata::US_DATA_SOURCES.map(&:id)
   end
 
   def test_registry_lookup_and_metadata
