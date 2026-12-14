@@ -33,7 +33,7 @@
     "test:smoke": "RUN_SMOKE=1 vitest run src/smoke.test.ts"
   },
   "devDependencies": {
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.12",
     "@usa-open-data-connectors/config-eslint": "*",
     "@usa-open-data-connectors/config-typescript": "*",
     "eslint": "9.39.5",
@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "fast-xml-parser": "5.12.1",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "zod": "4.6.7"
   },
   "publishConfig": {
