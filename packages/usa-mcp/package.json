@@ -33,13 +33,13 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "eslint": "9.39.5",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "@usa-open-data-connectors/config-eslint": "*",
     "@usa-open-data-connectors/config-typescript": "*"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@usa-open-data-connectors/usa-sources": "^0.1.0",
     "zod": "4.6.7"
   },
